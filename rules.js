@@ -26,6 +26,22 @@ export function plan(m, d) {
 export function target(m, d) {
   return m.targets.filter((t) => t.from <= d).at(-1);
 }
+export function sleepTarget(m, d) {
+  return (m.sleepTargets || []).filter((x) => x.from <= d).at(-1)?.hours;
+}
+export function allocation(r, d) {
+  const keys = [
+    r.gym && "gym",
+    r.diet && "diet",
+    r.sleepFrom && d >= r.sleepFrom && "sleep",
+  ].filter(Boolean);
+  const result = { gym: 0, diet: 0, sleep: 0 };
+  keys.forEach((key, i) => {
+    result[key] =
+      Math.floor(100 / keys.length) + (i < 100 % keys.length ? 1 : 0);
+  });
+  return result;
+}
 export function score(r, m, d) {
   const l = m.logs[d] || {},
     p = plan(m, d),
@@ -34,10 +50,11 @@ export function score(r, m, d) {
   const holiday = p.name.toLowerCase() === "holiday",
     gym = r.gym && !holiday;
   const hits = l.done?.length || 0,
-    logged = !!(hits || l.final);
-  const a = r.diet ? 25 : 50,
-    b = r.gym ? 25 : 50;
-  const cap = r.diet ? 50 : 100;
+    logged = !!(hits || l.final || l.sleep);
+  const budgets = allocation(r, d);
+  const cap = budgets.gym,
+    b = Math.ceil(budgets.diet / 2),
+    proteinPoints = Math.floor(budgets.diet / 2);
   const gymPts =
     gym && p.items.length ? Math.round((cap * hits) / p.items.length) : 0;
   const pass =
@@ -52,8 +69,19 @@ export function score(r, m, d) {
   if (r.diet)
     parts.push(
       ["Calories", pass ? b : 0, b],
-      ["Protein", l.final && t && diet.protein >= t.protein ? b : 0, b],
+      [
+        "Protein",
+        l.final && t && diet.protein >= t.protein ? proteinPoints : 0,
+        proteinPoints,
+      ],
     );
+  const goal = l.sleepGoal || sleepTarget(m, d);
+  if (budgets.sleep)
+    parts.push([
+      "Sleep",
+      l.sleep && goal && l.sleep >= goal ? budgets.sleep : 0,
+      budgets.sleep,
+    ]);
   return {
     logged,
     holiday,

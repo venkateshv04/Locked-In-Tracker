@@ -130,3 +130,31 @@ test("hosted endpoint never accepts a demo user without configuration", async ()
   await handler({ method: "POST", body: { demo: 0 } }, res);
   assert.equal(res.code, 503);
 });
+test("sleep is owner-enabled, scores fairly, preserves earlier points and supports yesterday", () => {
+  const { save, r, m } = create(false);
+  const yesterday = shift(t, -1);
+  m.start = yesterday;
+  m.targets.push({ goal: "Gain", cal: 2200, protein: 150, from: yesterday });
+  m.logs[yesterday] = {
+    final: true,
+    meals: [{ name: "Total", cal: 2300, protein: 150 }],
+  };
+  const oldPoints = score(r, m, yesterday).points;
+  assert.throws(() => save("enableSleep", {}, b));
+  save("enableSleep");
+  assert.equal(score(r, m, yesterday).points, oldPoints);
+  save("sleepTarget", { hours: 8 });
+  save("sleep", { hours: 7.5 });
+  assert.equal(score(r, m, t).parts.find((x) => x[0] === "Sleep")[1], 0);
+  assert.equal(score(r, m, t).logged, true);
+  save("sleep", { hours: 8 });
+  assert.equal(score(r, m, t).parts.find((x) => x[0] === "Sleep")[1], 33);
+  assert.equal(
+    score(r, m, t).parts.reduce((n, x) => n + x[2], 0),
+    100,
+  );
+  save("sleepTarget", { hours: 9 });
+  assert.equal(score(r, m, t).parts.find((x) => x[0] === "Sleep")[1], 33);
+  assert.throws(() => save("sleep", { hours: 25 }));
+  save("sleep", { hours: 8, date: t }, a, shift(t, 1));
+});

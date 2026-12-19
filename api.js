@@ -45,12 +45,17 @@ export function act(db, u, b, t) {
         name,
         gym: z.boolean(),
         diet: z.boolean(),
+        sleep: z.boolean().default(false),
         approval: z.boolean(),
       })
       .parse(b);
-    check(settings.gym || settings.diet, "Choose at least one tracker");
+    check(
+      settings.gym || settings.diet || settings.sleep,
+      "Choose at least one tracker",
+    );
     db.rooms.unshift({
       ...settings,
+      sleepFrom: settings.sleep ? t : null,
       id: randomUUID(),
       owner: u.id,
       members: { [u.id]: member(u, t) },
@@ -70,6 +75,20 @@ export function act(db, u, b, t) {
     return;
   }
   check(m, "Join the room first");
+  if (op === "enableSleep") {
+    check(r.owner === u.id, "Only the room owner can add trackers");
+    if (!r.sleepFrom) r.sleepFrom = t;
+    return;
+  }
+  if (op === "sleepTarget") {
+    check(r.sleepFrom && r.sleepFrom <= t, "Sleep is not enabled");
+    const hours = z.number().positive().max(24).parse(b.hours);
+    (m.sleepTargets ??= []).push({
+      hours,
+      from: m.logs[t]?.sleep ? shift(t, 1) : t,
+    });
+    return;
+  }
   if (op === "approve" || op === "deny") {
     check(r.owner === u.id);
     const p = r.pending.find((x) => x.id === b.who);
@@ -160,6 +179,18 @@ export function act(db, u, b, t) {
       .parse(b.meals);
     l.final = z.boolean().parse(b.final);
     text = l.final ? "Daily nutrition logged" : "Meal added";
+  } else if (op === "sleep") {
+    check(
+      r.sleepFrom && d >= r.sleepFrom,
+      "Sleep is not enabled for this date",
+    );
+    const goal = (m.sleepTargets || [])
+      .filter((x) => x.from <= d)
+      .at(-1)?.hours;
+    check(goal, "Set your sleep goal first");
+    l.sleep = z.number().positive().max(24).parse(b.hours);
+    l.sleepGoal = goal;
+    text = "Slept " + l.sleep + " hours";
   } else check(false);
   const key = u.id + d + op,
     old = r.feed.find((x) => x.id === key);
@@ -168,7 +199,7 @@ export function act(db, u, b, t) {
       id: key,
       author: u.id,
       date: d,
-      kind: op === "gym" ? "Gym" : "Diet",
+      kind: op === "gym" ? "Gym" : op === "sleep" ? "Sleep" : "Diet",
       text,
       likes: old?.likes || [],
     },

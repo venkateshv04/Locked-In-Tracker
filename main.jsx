@@ -24,6 +24,7 @@ import {
   Medal,
   Activity,
   CalendarDays,
+  Moon,
   Trash2,
 } from "lucide-react";
 import confetti from "canvas-confetti";
@@ -39,6 +40,8 @@ import {
   stats,
   score,
   estimate,
+  allocation,
+  sleepTarget,
 } from "./rules";
 import { Brand, Fire } from "./Art";
 import "@fontsource-variable/manrope";
@@ -396,8 +399,8 @@ function App() {
   const self = members.find((x) => x.id === u.id),
     s = self?.days[d],
     friend = members.find((x) => x.id === who);
-  const nav = ["Home", "Gym", "Diet", "Room", "Progress"],
-    icons = [House, Dumbbell, Utensils, Users, ChartNoAxesCombined];
+  const nav = ["Home", "Gym", "Diet", "Room", "Progress", "Sleep"],
+    icons = [House, Dumbbell, Utensils, Users, ChartNoAxesCombined, Moon];
   const owner = r?.owner === u.id;
   const seen = "seen" + u.id + r?.id,
     unread = (r?.feed[0]?.id || "") !== store[seen] || r?.pending.length;
@@ -478,28 +481,31 @@ function App() {
         const original = x.likes.includes(u.id);
         const pending = Object.hasOwn(pendingLikes, key);
         const liked = pending ? pendingLikes[key] : original;
-        const count = x.likes.length + (pending && liked !== original ? (liked ? 1 : -1) : 0);
+        const count =
+          x.likes.length +
+          (pending && liked !== original ? (liked ? 1 : -1) : 0);
         return (
-        <div className="entry" key={x.id}>
-          <Avatar m={r.members[x.author]} />
-          <div>
-            <b>{r.members[x.author].name}</b> · {fmt(x.date)}
-            <p>
-              {x.kind} · {x.text}
-            </p>
+          <div className="entry" key={x.id}>
+            <Avatar m={r.members[x.author]} />
+            <div>
+              <b>{r.members[x.author].name}</b> · {fmt(x.date)}
+              <p>
+                {x.kind} · {x.text}
+              </p>
+            </div>
+            <button
+              className={liked ? "accent" : ""}
+              aria-label={liked ? "Remove heart" : "Add heart"}
+              aria-pressed={liked}
+              aria-busy={pending}
+              onClick={() => toggleLike(x)}
+            >
+              <Heart />
+              {count || ""}
+            </button>
           </div>
-          <button
-            className={liked ? "accent" : ""}
-            aria-label={liked ? "Remove heart" : "Add heart"}
-            aria-pressed={liked}
-            aria-busy={pending}
-            onClick={() => toggleLike(x)}
-          >
-            <Heart />
-            {count || ""}
-          </button>
-        </div>
-      )})}
+        );
+      })}
     </section>
   );
   const controls = (
@@ -544,7 +550,9 @@ function App() {
             <nav>
               {nav.map((n, i) => {
                 const Icon = icons[i];
-                return (i === 1 && !r.gym) || (i === 2 && !r.diet) ? null : (
+                return (i === 1 && !r.gym) ||
+                  (i === 2 && !r.diet) ||
+                  (i === 5 && !r.sleepFrom) ? null : (
                   <button
                     key={n}
                     className={page === i ? "active" : ""}
@@ -596,7 +604,7 @@ function App() {
             <div className="row heading">
               <div>
                 <small>
-                  {week[weekday(t)]} · {fmt(t)} · IST
+                  {week[weekday(t)]} · {fmt(t)}
                 </small>
                 <h2>
                   {page ? nav[page] : "Hey, " + u.name.split(" ")[0] + "!"}
@@ -674,16 +682,27 @@ function App() {
                   </div>
                   {s.parts.map(([label, n, max], i) => {
                     const gym = label.startsWith("Gym"),
+                      sleep = label === "Sleep",
                       protein = label === "Protein",
-                      v = protein ? s.diet.protein : s.diet.cal,
+                      v = sleep
+                        ? me.logs[t]?.sleep || 0
+                        : protein
+                          ? s.diet.protein
+                          : s.diet.cal,
                       key = protein ? "protein" : "cal",
-                      goal = target(me, t)?.[key],
-                      Icon = gym ? Dumbbell : protein ? Zap : Utensils;
+                      goal = sleep ? sleepTarget(me, t) : target(me, t)?.[key],
+                      Icon = gym
+                        ? Dumbbell
+                        : sleep
+                          ? Moon
+                          : protein
+                            ? Zap
+                            : Utensils;
                     return (
                       <button
                         className={"goal g" + i}
                         key={label}
-                        onClick={() => change(gym ? 1 : 2)}
+                        onClick={() => change(gym ? 1 : sleep ? 5 : 2)}
                       >
                         <span>
                           <Icon />
@@ -701,7 +720,10 @@ function App() {
                             {gym
                               ? label
                               : goal
-                                ? v + " / " + goal + (protein ? " g" : " kcal")
+                                ? v +
+                                  " / " +
+                                  goal +
+                                  (sleep ? " hours" : protein ? " g" : " kcal")
                                 : "Set your targets"}
                           </p>
                           <progress
@@ -724,12 +746,23 @@ function App() {
             )}
             {page === 1 && <Gym {...{ r, me, t, d, save, open, idx }} />}
             {page === 2 && <Diet {...{ me, d, save, open }} />}
+            {page === 5 && <Sleep key={d} {...{ me, d, save }} />}
             {page === 3 && (
               <div className="grid">
                 <div className="stack">
                   {podium(true)}
                   <section className="panel">
                     <h3>{r.name}</h3>
+                    {owner && !r.sleepFrom && (
+                      <button
+                        onClick={() =>
+                          save("enableSleep", {}, "Sleep tracker added")
+                        }
+                      >
+                        {" "}
+                        <Plus /> Add sleep tracker
+                      </button>
+                    )}
                     <p>
                       {owner
                         ? "You own this room"
@@ -815,6 +848,11 @@ function App() {
           )}
           {box === "Quick log" && (
             <>
+              {r.sleepFrom && (
+                <button className="wide" onClick={() => change(5)}>
+                  Sleep
+                </button>
+              )}
               {nav.slice(1, 3).map(
                 (x, i) =>
                   (i ? r.diet : r.gym) && (
@@ -847,14 +885,16 @@ function App() {
                 Up to 100 points per day, split equally between enabled
                 trackers. Gym credit follows the fraction of exercises
                 completed. Calories and protein each earn half the diet points
-                when finalized. No bonuses for going further.
+                when finalized. Sleep earns its share when you meet your goal.
+                Whole points are divided as evenly as possible. No bonuses for
+                going further.
               </p>
               <p>
-                One workout entry or finalized diet log adds a day. At midnight
-                IST a missed day uses one shared freeze, then resets your streak
-                if none remain. Five new freezes each month. Holidays protect
-                your streak without gym points. Correct yesterday before the
-                next midnight to recover a freeze.
+                One workout entry, finalized diet log or sleep entry adds a day.
+                At midnight IST a missed day uses one shared freeze, then resets
+                your streak if none remain. Five new freezes each month.
+                Holidays protect your streak without gym points. Correct
+                yesterday before the next midnight to recover a freeze.
               </p>
             </>
           )}
@@ -972,6 +1012,7 @@ function RoomForm({ join, save }) {
   const [name, set] = state(join ? store.invite || "" : ""),
     [gym, g] = state(true),
     [diet, a] = state(true),
+    [sleep, setSleep] = state(false),
     [mode, b] = state(0);
   return (
     <>
@@ -991,6 +1032,12 @@ function RoomForm({ join, save }) {
             <button className={diet ? "selected" : ""} onClick={() => a(!diet)}>
               <Utensils />
               Diet {diet && <Check />}
+            </button>
+            <button
+              className={sleep ? "selected" : ""}
+              onClick={() => setSleep(!sleep)}
+            >
+              <Moon /> Sleep {sleep && <Check />}
             </button>
           </div>
           <p>Who can join?</p>
@@ -1016,7 +1063,7 @@ function RoomForm({ join, save }) {
               )
             : save(
                 "create",
-                { name, gym, diet, approval: !!mode },
+                { name, gym, diet, sleep, approval: !!mode },
                 "Room created",
               )
         }
@@ -1149,8 +1196,8 @@ function Editor({ p, index, save }) {
         </>
       )}
       <p>
-        This repeats weekly. If you already logged today's workout, changes
-        take effect next week.
+        This repeats weekly. If you already logged today's workout, changes take
+        effect next week.
       </p>
       <button
         className="primary"
@@ -1221,7 +1268,9 @@ function Workout({ p, me, d, save, r }) {
     p.items.map((x) => ({ ...(find(done, x) || x), checked: !!find(done, x) })),
   );
   const selected = items.filter((x) => x.checked),
-    points = Math.round((selected.length / items.length) * (r.diet ? 50 : 100));
+    points = Math.round(
+      (selected.length / items.length) * allocation(r, d).gym,
+    );
   function submit() {
     const record = selected.some((x) => {
       const prior = Object.entries(me.logs)
@@ -1359,6 +1408,54 @@ function Targets({ m, save }) {
         Save targets
       </button>
     </>
+  );
+}
+function Sleep({ me, d, save }) {
+  const goal = sleepTarget(me, d);
+  const [hours, setHours] = state(me.logs[d]?.sleep || "");
+  const [targetHours, setTargetHours] = state(goal || "");
+  return (
+    <div className="stack">
+      <section className="panel">
+        <h3>
+          <Moon /> Sleep goal
+        </h3>
+        <p>
+          Choose your daily goal in hours. Changes after logging sleep apply
+          tomorrow.
+        </p>
+        <Field
+          num
+          label="Goal (hours)"
+          v={targetHours}
+          set={setTargetHours}
+          max={24}
+        />
+        <button
+          onClick={() =>
+            save("sleepTarget", { hours: targetHours }, "Sleep goal saved")
+          }
+        >
+          Save goal
+        </button>
+      </section>
+      <section className="panel">
+        <h3>{fmt(d)} · Sleep</h3>
+        <p>
+          Record the hours you slept for this day. Room members can see this
+          entry.
+        </p>
+        <Field num label="Hours slept" v={hours} set={setHours} max={24} />
+        <button
+          className="primary"
+          disabled={!goal}
+          onClick={() => save("sleep", { hours }, "Sleep logged")}
+        >
+          Save sleep
+        </button>
+        {!goal && <p>Set your sleep goal first.</p>}
+      </section>
+    </div>
   );
 }
 function Diet({ me, d, open, save }) {
@@ -1604,6 +1701,19 @@ function Progress({ m, r, t }) {
               </details>
             );
           })}
+        </section>
+      )}
+      {r.sleepFrom && (
+        <section className="panel">
+          <h3>
+            <Moon /> Sleep history
+          </h3>
+          <Graph
+            data={logs
+              .filter(([, x]) => x.sleep)
+              .map(([date, x]) => [date, x.sleep])}
+            unit="hours"
+          />
         </section>
       )}
       <section className="panel">
