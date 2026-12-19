@@ -1122,8 +1122,8 @@ function Editor({ p, index, save }) {
         </>
       )}
       <p>
-        This repeats weekly. Changes to a logged session or switching an
-        existing day to or from Holiday start next week.
+        This repeats weekly. If you already logged today's workout, changes
+        take effect next week.
       </p>
       <button
         className="primary"

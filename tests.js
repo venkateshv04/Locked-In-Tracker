@@ -76,6 +76,16 @@ test("partial gym and holiday", () => {
   assert.equal(plan(m, shift(t, 7)).name, "Holiday");
   assert.equal(stats(r, m, t).streak, 1);
 });
+test("correcting today's holiday takes effect immediately", () => {
+  const { save, m } = create();
+  const index = weekday(t);
+  const items = [{ name: "Squat", sets: [{ kg: 50, reps: 10 }] }];
+  save("plan", { index, name: "Holiday", items: [] });
+  save("plan", { index, name: "Legs", items });
+  assert.equal(plan(m, t).name, "Legs");
+  save("gym", { done: items });
+  assert.equal(m.logs[t].done.length, 1);
+});
 test("five freezes then break and monthly refill", () => {
   const { r, m } = create();
   m.logs[t] = { final: true };

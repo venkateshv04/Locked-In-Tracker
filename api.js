@@ -116,11 +116,7 @@ export function act(db, u, b, t) {
       rest ? !p.items.length : p.items.length,
       "Add an exercise or choose Holiday",
     );
-    const old = plan(m, t);
-    const lock =
-      p.index === weekday(t) &&
-      (m.logs[t]?.done?.length ||
-        (old.name && (rest || old.name.toLowerCase() === "holiday")));
+    const lock = p.index === weekday(t) && m.logs[t]?.done?.length;
     m.plans.push({ ...p, from: lock ? shift(t, 1) : t });
     return;
   }
