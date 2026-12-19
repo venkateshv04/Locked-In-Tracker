@@ -1,0 +1,35 @@
+{
+  "name": "locked-in",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --test tests.js",
+    "build": "vite build",
+    "start": "node server.js",
+    "smoke": "node smoke.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource/anton": "^5.3.1",
+    "@supabase/supabase-js": "^2.120.1",
+    "canvas-confetti": "^1.9.4",
+    "express": "^5.3.0",
+    "lucide-react": "^1.94.0",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^6.4.6",
+    "zod": "^4.6.7"
+  },
+  "type": "module",
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}
