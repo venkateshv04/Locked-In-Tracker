@@ -1417,6 +1417,22 @@ function Sleep({ me, d, save }) {
   return (
     <div className="stack">
       <section className="panel">
+        <h3>{fmt(d)} · Sleep</h3>
+        <p>
+          Record the hours you slept for this day. Room members can see this
+          entry.
+        </p>
+        <Field num label="Hours slept" v={hours} set={setHours} max={24} />
+        <button
+          className="primary"
+          disabled={!goal}
+          onClick={() => save("sleep", { hours }, "Sleep logged")}
+        >
+          Save sleep
+        </button>
+        {!goal && <p>Set your sleep goal first.</p>}
+      </section>
+      <section className="panel">
         <h3>
           <Moon /> Sleep goal
         </h3>
@@ -1438,22 +1454,6 @@ function Sleep({ me, d, save }) {
         >
           Save goal
         </button>
-      </section>
-      <section className="panel">
-        <h3>{fmt(d)} · Sleep</h3>
-        <p>
-          Record the hours you slept for this day. Room members can see this
-          entry.
-        </p>
-        <Field num label="Hours slept" v={hours} set={setHours} max={24} />
-        <button
-          className="primary"
-          disabled={!goal}
-          onClick={() => save("sleep", { hours }, "Sleep logged")}
-        >
-          Save sleep
-        </button>
-        {!goal && <p>Set your sleep goal first.</p>}
       </section>
     </div>
   );
