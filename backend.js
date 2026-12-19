@@ -15,7 +15,12 @@ const ready = Boolean(
 const pool = ready
   ? new pg.Pool({
       connectionString: DATABASE_URL,
-      ssl: { rejectUnauthorized: true },
+      ssl: {
+        rejectUnauthorized: true,
+        ...(process.env.SUPABASE_DB_CA
+          ? { ca: process.env.SUPABASE_DB_CA.replace(/\\n/g, "\n") }
+          : {}),
+      },
       max: 2,
       connectionTimeoutMillis: 8000,
     })
