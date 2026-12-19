@@ -1566,12 +1566,12 @@ function Progress({ m, r, t }) {
             return (
               <details key={w}>
                 <summary>
-                  {w} ? {p.name || "Unplanned"}
+                  {w} &middot; {p.name || "Unplanned"}
                 </summary>
                 {p.items.map((x) => (
                   <p key={x.name}>
-                    {x.name} ?{" "}
-                    {x.sets.map((a) => a.kg + "kg ? " + a.reps).join(", ")}
+                    {x.name} &middot;{" "}
+                    {x.sets.map((a) => a.kg + " kg × " + a.reps).join(", ")}
                   </p>
                 ))}
               </details>
