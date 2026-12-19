@@ -1139,7 +1139,25 @@ function Editor({ p, index, save }) {
 function Gym({ me, t, d, save, open, idx, r }) {
   const p = plan(me, d);
   return (
-    <div className="grid">
+    <div className="stack">
+      <section className="panel">
+        <small>
+          {fmt(d)} · {week[weekday(d)]}
+        </small>
+        <h2>{p.name || "No workout planned"}</h2>
+        {p.items.length ? (
+          <Workout
+            key={d + JSON.stringify(p) + JSON.stringify(me.logs[d]?.done)}
+            {...{ p, me, d, save, r }}
+          />
+        ) : (
+          <p>
+            {p.name
+              ? "Rest day. Your streak is protected."
+              : "Choose a day in your weekly split to plan a workout."}
+          </p>
+        )}
+      </section>
       <div className="stack">
         <section className="panel">
           <h3>
@@ -1165,24 +1183,6 @@ function Gym({ me, t, d, save, open, idx, r }) {
           })}
         </section>
       </div>
-      <section className="panel">
-        <small>
-          {fmt(d)} · {week[weekday(d)]}
-        </small>
-        <h2>{p.name || "No workout planned"}</h2>
-        {p.items.length ? (
-          <Workout
-            key={d + JSON.stringify(p) + JSON.stringify(me.logs[d]?.done)}
-            {...{ p, me, d, save, r }}
-          />
-        ) : (
-          <p>
-            {p.name
-              ? "Rest day. Your streak is protected."
-              : "Choose a day in your weekly split to plan a workout."}
-          </p>
-        )}
-      </section>
     </div>
   );
 }
