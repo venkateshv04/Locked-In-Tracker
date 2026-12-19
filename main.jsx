@@ -211,7 +211,9 @@ function App() {
     [period, periodSet] = state(2),
     [who, inspect] = state(""),
     [index, idx] = state(0),
+    [pendingLikes, setPendingLikes] = state({}),
     [ready, setReady] = state(false);
+  const pendingLikeKeys = React.useRef(new Set());
   function notify(msg) {
     toast(msg);
     clearTimeout(window.hide);
@@ -280,6 +282,8 @@ function App() {
         window.last = seq;
         version.current = result.version;
         update(result);
+      } else if (body.op === "like" && seq < (window.last || 0)) {
+        await sync();
       }
       return result;
     } catch (e) {
@@ -306,6 +310,20 @@ function App() {
     r = rooms.find((x) => x.id === id) || rooms[0],
     me = r?.members[u.id],
     d = date || t;
+  async function toggleLike(post) {
+    const key = r.id + "/" + post.id;
+    if (pendingLikeKeys.current.has(key)) return;
+    pendingLikeKeys.current.add(key);
+    const liked = !post.likes.includes(u.id);
+    setPendingLikes((current) => ({ ...current, [key]: liked }));
+    await sync({ id: r.id, op: "like", post: post.id });
+    pendingLikeKeys.current.delete(key);
+    setPendingLikes((current) => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  }
   const weightKey = "skip" + r?.id + u?.id + t;
   effect(() => {
     if (
@@ -455,7 +473,13 @@ function App() {
         <Activity /> Room activity
       </h3>
       {!r?.feed.length && <p>Check in to start the feed.</p>}
-      {r?.feed.slice(0, page === 3 ? 50 : 4).map((x) => (
+      {r?.feed.slice(0, page === 3 ? 50 : 4).map((x) => {
+        const key = r.id + "/" + x.id;
+        const original = x.likes.includes(u.id);
+        const pending = Object.hasOwn(pendingLikes, key);
+        const liked = pending ? pendingLikes[key] : original;
+        const count = x.likes.length + (pending && liked !== original ? (liked ? 1 : -1) : 0);
+        return (
         <div className="entry" key={x.id}>
           <Avatar m={r.members[x.author]} />
           <div>
@@ -465,14 +489,17 @@ function App() {
             </p>
           </div>
           <button
-            className={x.likes.includes(u.id) ? "accent" : ""}
-            onClick={() => sync({ id: r.id, op: "like", post: x.id })}
+            className={liked ? "accent" : ""}
+            aria-label={liked ? "Remove heart" : "Add heart"}
+            aria-pressed={liked}
+            aria-busy={pending}
+            onClick={() => toggleLike(x)}
           >
             <Heart />
-            {x.likes.length || ""}
+            {count || ""}
           </button>
         </div>
-      ))}
+      )})}
     </section>
   );
   const controls = (
